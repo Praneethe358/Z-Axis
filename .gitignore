@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+.venv/
+
+# Environment Variables
+.env
+
+# Storage / Assets
+storage/inputs/*
+!storage/inputs/.gitkeep
+storage/outputs/*
+!storage/outputs/.gitkeep
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
