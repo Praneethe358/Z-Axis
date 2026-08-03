@@ -1,98 +1,112 @@
-import { Suspense, useRef, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
-import { OrbitControls, Environment, useGLTF, Center, ContactShadows } from '@react-three/drei';
+import { OrbitControls, Environment, useGLTF, Bounds } from '@react-three/drei';
+import { Settings, Box, Sun, RotateCw } from 'lucide-react';
 import * as THREE from 'three';
 
-interface Viewport3DProps {
-  modelUrl: string | null;
-}
-
-function Model({ url }: { url: string }) {
+// Sub-component: Handles loading the model and applying wireframe materials
+function Model({ url, wireframe }: { url: string; wireframe: boolean }) {
   const { scene } = useGLTF(url);
-  const ref = useRef<THREE.Group>(null);
 
+  // When the 'wireframe' state changes, we traverse the 3D mesh and update its material
   useEffect(() => {
-    if (ref.current) {
-      // Auto-scale the model to fit the viewport
-      const box = new THREE.Box3().setFromObject(ref.current);
-      const size = box.getSize(new THREE.Vector3());
-      const maxDim = Math.max(size.x, size.y, size.z);
-      const scale = 2 / maxDim;
-      ref.current.scale.setScalar(scale);
+    scene.traverse((child: any) => {
+      if (child.isMesh && child.material) {
+        // Create a clone of the material if we haven't already to avoid mutating shared references
+        if (!child.userData.originalMaterial) {
+          child.userData.originalMaterial = child.material.clone();
+        }
+        
+        child.material.wireframe = wireframe;
+        child.material.needsUpdate = true;
+      }
+    });
+  }, [wireframe, scene]);
 
-      // Center vertically
-      const center = box.getCenter(new THREE.Vector3());
-      ref.current.position.sub(center.multiplyScalar(scale));
-    }
-  }, [scene]);
-
-  return <primitive ref={ref} object={scene} />;
+  return <primitive object={scene} />;
 }
 
-function LoadingFallback() {
-  return (
-    <mesh>
-      <boxGeometry args={[1, 1, 1]} />
-      <meshStandardMaterial color="#6366f1" wireframe />
-    </mesh>
-  );
-}
+export default function Viewport3D({ modelUrl }: { modelUrl: string | null }) {
+  // 🎛️ Studio Controls State
+  const [wireframe, setWireframe] = useState(false);
+  const [autoRotate, setAutoRotate] = useState(true);
+  const [lighting, setLighting] = useState<'studio' | 'sunset' | 'city'>('studio');
 
-export default function Viewport3D({ modelUrl }: Viewport3DProps) {
+  // Empty State
+  if (!modelUrl) {
+    return (
+      <div className="viewport-container viewport-empty">
+        <p>Your 3D model will appear here</p>
+      </div>
+    );
+  }
+
   return (
     <div className="viewport-container">
-      <Canvas
-        camera={{ position: [0, 1.5, 4], fov: 45 }}
-        gl={{ antialias: true, toneMapping: THREE.ACESFilmicToneMapping }}
-        style={{ background: 'transparent' }}
-      >
-        {/* Lighting */}
-        <ambientLight intensity={0.4} />
-        <directionalLight position={[5, 8, 5]} intensity={1.2} castShadow />
-        <directionalLight position={[-5, 3, -5]} intensity={0.4} />
-
-        <Suspense fallback={<LoadingFallback />}>
-          {modelUrl ? (
-            <Center>
-              <Model url={modelUrl} />
-            </Center>
-          ) : (
-            <mesh rotation={[0, 0, 0]}>
-              <icosahedronGeometry args={[1, 1]} />
-              <meshStandardMaterial
-                color="#6366f1"
-                wireframe
-                transparent
-                opacity={0.3}
-              />
-            </mesh>
-          )}
-
-          <ContactShadows
-            position={[0, -1.5, 0]}
-            opacity={0.4}
-            scale={8}
-            blur={2.5}
+      
+      {/* 🎛️ Floating UI Control Panel */}
+      <div className="studio-controls">
+        <h3 className="studio-controls-title">
+          <Settings size={14} /> Studio Controls
+        </h3>
+        
+        {/* Toggle: Wireframe */}
+        <label className="control-toggle">
+          <span className="control-label">
+            <Box size={16} className="icon-blue" /> Wireframe Mode
+          </span>
+          <input 
+            type="checkbox" 
+            className="control-checkbox"
+            checked={wireframe} 
+            onChange={(e) => setWireframe(e.target.checked)} 
           />
-          <Environment preset="studio" />
-        </Suspense>
+        </label>
 
-        <OrbitControls
-          enablePan={true}
-          enableZoom={true}
-          enableRotate={true}
-          autoRotate={!!modelUrl}
-          autoRotateSpeed={1.5}
-          minDistance={1.5}
-          maxDistance={10}
-        />
+        {/* Toggle: Auto-Rotate */}
+        <label className="control-toggle">
+          <span className="control-label">
+            <RotateCw size={16} className="icon-purple" /> Auto-Rotate
+          </span>
+          <input 
+            type="checkbox" 
+            className="control-checkbox"
+            checked={autoRotate} 
+            onChange={(e) => setAutoRotate(e.target.checked)} 
+          />
+        </label>
+
+        {/* Dropdown: Environment Lighting */}
+        <label className="control-select-group">
+          <span className="control-label">
+            <Sun size={16} className="icon-yellow" /> Lighting
+          </span>
+          <select 
+            className="control-select"
+            value={lighting}
+            onChange={(e) => setLighting(e.target.value as any)}
+          >
+            <option value="studio">Studio (Clean)</option>
+            <option value="sunset">Sunset (Warm)</option>
+            <option value="city">Neon City (Cool)</option>
+          </select>
+        </label>
+      </div>
+
+      {/* 🌌 3D Canvas */}
+      <Canvas camera={{ position: [0, 0, 5], fov: 50 }}>
+        {/* Dynamic Lighting */}
+        <Environment preset={lighting} background={false} />
+        <ambientLight intensity={0.4} />
+        
+        {/* Dynamic Controls */}
+        <OrbitControls autoRotate={autoRotate} autoRotateSpeed={2.5} makeDefault />
+        
+        {/* Auto-Centering Wrapper */}
+        <Bounds fit clip observe margin={1.2}>
+          <Model url={modelUrl} wireframe={wireframe} />
+        </Bounds>
       </Canvas>
-
-      {!modelUrl && (
-        <div className="viewport-placeholder">
-          <p>Your 3D model will appear here</p>
-        </div>
-      )}
     </div>
   );
 }
