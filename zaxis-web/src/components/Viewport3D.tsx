@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react';
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, Environment, useGLTF, Bounds } from '@react-three/drei';
 import { Settings, Box, Sun, RotateCw } from 'lucide-react';
-import * as THREE from 'three';
 
 // Sub-component: Handles loading the model and applying wireframe materials
 function Model({ url, wireframe }: { url: string; wireframe: boolean }) {
