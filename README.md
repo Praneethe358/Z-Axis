@@ -101,3 +101,7 @@ HF_SPACE_ID=stabilityai/TripoSR
 
 ## 📜 License
 MIT License
+
+## Maintenance
+
+See the [project guide](docs/PROJECT_STATUS.md) for architecture, deployment checks, troubleshooting and the next validation step. Run `make help` for local commands.
